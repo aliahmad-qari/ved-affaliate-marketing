@@ -28,11 +28,13 @@ import { Campaign } from './types/campaign.ts';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { SiteSettingsProvider } from './context/SiteSettingsContext.tsx';
 import { campaignCaptureUrl, campaignSlugFromPath } from './lib/campaignTracking.ts';
+import { VedAiAssistant } from './components/aiAssistant/VedAiAssistant.tsx';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const AI_ASSISTANT_ENABLED = import.meta.env.VITE_VED_AI_ASSISTANT_ENABLED === 'true';
 
 function MainApp() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, partner, logout } = useAuth();
   const [currentRoute, setCurrentRoute] = useState<string>('home');
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [isLoadingCampaigns, setIsLoadingCampaigns] = useState<boolean>(true);
@@ -318,6 +320,15 @@ function MainApp() {
 
       {/* Mobile Bottom Navigation (for Android / mobile users) */}
       {!isAdminRoute && <MobileBottomNav currentTab={currentRoute} onNavigate={navigateTo} />}
+
+      {AI_ASSISTANT_ENABLED && !authLoading && !isAdminRoute
+        && !['login', 'register', 'forgot-password', 'reset-password'].includes(currentRoute)
+        && <VedAiAssistant
+          authenticatedPartner={isAuthenticated}
+          partnerKey={isAuthenticated ? String(partner?.partnerId || '') : 'public'}
+          onNavigate={navigateTo}
+          onSessionExpired={() => { void logout(); navigateTo('login'); }}
+        />}
 
       {/* Global Footer */}
       {!isAdminRoute && <Footer onNavigate={navigateTo} />}

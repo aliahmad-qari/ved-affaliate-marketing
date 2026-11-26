@@ -15,6 +15,8 @@ import { getPublicStats } from './controllers/publicStatsController.ts';
 import { publicSiteSettings } from './controllers/siteSettingsController.ts';
 import rateLimit from 'express-rate-limit';
 import { getPublicSuccessfulLeads } from './controllers/publicLeaderboardController.ts';
+import { postPublicAssistant } from './controllers/aiAssistantController.ts';
+import { publicAssistantRateLimit } from './middleware/aiAssistantRateLimit.ts';
 
 const getAllowedOrigins = (): Set<string> => {
   const configuredOrigins = [
@@ -131,6 +133,7 @@ export const createApp = (): Express => {
   app.get('/api/public/stats', getPublicStats);
   app.get('/api/public/successful-leads', rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false }), getPublicSuccessfulLeads);
   app.get('/api/public/site-settings', publicSiteSettings);
+  app.post('/api/public/support/assistant', publicAssistantRateLimit, postPublicAssistant);
   app.use('/api/public/campaigns', campaignRoutes);
   app.use('/api/public/support', supportRoutes);
 

@@ -11,6 +11,7 @@ import { resolvePayoutSnapshot } from '../services/partnerPayout.ts';
 import { resolvePartnerOwnedSubTeamLink } from '../services/subTeamAttribution.ts';
 import { adminApprovedReferralLeadCriteria, isAdminApprovedReferralLead } from '../services/referralReward.ts';
 import { REFERRAL_REWARD_AMOUNT_INR, REFERRAL_REWARD_REQUIRED_LEADS } from '../../shared/referralReward.ts';
+import { buildPartnerCampaignTrackingUrl, partnerPublicBaseUrl } from '../services/partnerCampaignLink.ts';
 
 // Manual reports are accepted for LIVE and PAUSED campaigns.
 async function getReportCampaigns(): Promise<any[]> {
@@ -70,14 +71,11 @@ export const getPartnerCampaigns = async (req: Request, res: Response, next: Nex
     const partner = req.user;
     const campaigns = await getAvailableCampaigns();
 
-    const host = req.get('host') || 'localhost:3000';
-    const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
-    const frontendOrigin = (process.env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/$/, '');
-    const baseUrl = frontendOrigin || `${protocol}://${host}`;
+    const baseUrl = partnerPublicBaseUrl(req);
 
     const enhanced = campaigns.map((camp) => {
       // Future-safe partner tracking link with referral and partner ID parameters
-      const trackingUrl = `${baseUrl}/campaigns/${camp.slug}?ref=${partner.referralCode}&pid=${partner.partnerId}`;
+      const trackingUrl = buildPartnerCampaignTrackingUrl(baseUrl, camp.slug, partner.referralCode, partner.partnerId);
       const whatsappText = encodeURIComponent(
         `Open a verified account on ${camp.name} (${camp.companyName})!\nRequired Action: ${camp.requiredAction}\nJoin here: ${trackingUrl}`
       );

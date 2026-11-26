@@ -23,15 +23,20 @@ import { uploadPartnerProfilePhoto, removePartnerProfilePhoto } from '../control
 import { createPartnerSubTeamLink, listPartnerSubTeamLinks, updatePartnerSubTeamLink } from '../controllers/partnerSubTeamController.ts';
 import { getPartnerMonthlyLeaderboard } from '../controllers/monthlyLeaderboardController.ts';
 import multer from 'multer';
+import { postPartnerAssistant } from '../controllers/aiAssistantController.ts';
+import { partnerAssistantIpRateLimit, partnerAssistantRateLimit } from '../middleware/aiAssistantRateLimit.ts';
 
 const router = Router();
 const profilePhotoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1, parts: 1 } });
 
+// Even authentication failures for the personalized assistant must never be cached.
+router.use('/assistant', (_req, res, next) => { res.set({ 'Cache-Control': 'private, no-store, max-age=0', Pragma: 'no-cache', Vary: 'Cookie, Authorization' }); next(); }, partnerAssistantIpRateLimit);
 // All partner routes require authentication
 router.use(requireAuth, requireRole('PARTNER'));
 
 // Milestone 3: Dashboard & Financial Endpoints
 router.get('/dashboard', getDashboard);
+router.post('/assistant', partnerAssistantRateLimit, postPartnerAssistant);
 router.get('/campaigns', getPartnerCampaigns);
 router.get('/sub-team-links', listPartnerSubTeamLinks);
 router.get('/monthly-leaderboard', getPartnerMonthlyLeaderboard);
