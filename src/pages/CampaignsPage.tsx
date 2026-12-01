@@ -26,6 +26,9 @@ import { ManualCopyField } from '../components/ui/ManualCopyField.tsx';
 import { resolvePartnerPayoutAmount } from '../../shared/partnerPayout.ts';
 import { payoutBasisLabel, resolvePayoutRate } from '../../shared/percentagePayout.ts';
 import { buildPartnerCampaignUrl } from '../lib/campaignTracking.ts';
+import { fetchPartnerCampaigns } from '../services/partnerApi.ts';
+import type { PartnerCampaignItem } from '../types/partner.ts';
+import { campaignWhatsAppShareUrl, partnerCampaignOwnerKey, serverCampaignTrackingUrl } from '../lib/partnerCampaignTracking.ts';
 
 interface CampaignsPageProps {
   campaigns: Campaign[];
@@ -44,7 +47,7 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({
   onSelectCampaign,
   onNavigate,
 }) => {
-  const { isAuthenticated, partner } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading, partner } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const { campaignCategories } = useSiteSettings();
   const initialCategory = () => typeof window === 'undefined' ? 'all' : new URLSearchParams(window.location.search).get('category') || 'all';
@@ -53,6 +56,31 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [manualCopy, setManualCopy] = useState<string | null>(null);
+  const [partnerCampaignLinks, setPartnerCampaignLinks] = useState<{ ownerKey: string; campaigns: PartnerCampaignItem[] } | null>(null);
+  const [partnerCampaignLinksLoading, setPartnerCampaignLinksLoading] = useState(false);
+  const [partnerCampaignLinksError, setPartnerCampaignLinksError] = useState(false);
+  const [partnerCampaignLinksRevision, setPartnerCampaignLinksRevision] = useState(0);
+  const currentPartnerKey = partnerCampaignOwnerKey(partner);
+
+  useEffect(() => {
+    let active = true;
+    setPartnerCampaignLinks(null);
+    setPartnerCampaignLinksError(false);
+    if (isAuthLoading || !isAuthenticated || !currentPartnerKey) {
+      setPartnerCampaignLinksLoading(false);
+      return () => { active = false; };
+    }
+
+    setPartnerCampaignLinksLoading(true);
+    void fetchPartnerCampaigns().then(campaignRows => {
+      if (active) setPartnerCampaignLinks({ ownerKey: currentPartnerKey, campaigns: campaignRows });
+    }).catch(() => {
+      if (active) setPartnerCampaignLinksError(true);
+    }).finally(() => {
+      if (active) setPartnerCampaignLinksLoading(false);
+    });
+    return () => { active = false; };
+  }, [isAuthLoading, isAuthenticated, currentPartnerKey, partnerCampaignLinksRevision]);
 
   const categories = [{ id: 'all', label: 'All Categories' }, ...[...new Set([...campaignCategories, ...campaigns.map(campaign => campaign.campaignType)])].map(value => ({ id: value, label: value }))];
 
@@ -89,29 +117,32 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({
     setSelectedStatus('all');
   };
 
-  const getPartnerTrackingUrl = (slug: string) => {
-    const origin = window.location.origin;
-    if (partner) {
-      return buildPartnerCampaignUrl(origin, slug, partner.referralCode, partner.partnerId);
+  const getCampaignTrackingUrl = (campaign: Campaign): string | null => {
+    // During session resolution and authenticated-link loading, never silently
+    // fall back to a client-generated URL. The API's returned legacy URL remains
+    // valid and is used as-is when the server deliberately falls back.
+    if (isAuthLoading) return null;
+    if (isAuthenticated) {
+      return serverCampaignTrackingUrl(campaign, currentPartnerKey, partnerCampaignLinks);
     }
-    return new URL(`/campaigns/${encodeURIComponent(slug)}`, origin).toString();
+    const origin = window.location.origin;
+    return new URL(`/campaigns/${encodeURIComponent(campaign.slug)}`, origin).toString();
   };
 
-  const handleCopyPartnerLink = async (slug: string) => {
-    const link = getPartnerTrackingUrl(slug);
+  const handleCopyPartnerLink = async (campaign: Campaign) => {
+    const link = getCampaignTrackingUrl(campaign);
+    if (!link) return;
     setCopiedSlug(null);
     if (!await copyText(link)) { setManualCopy(link); return; }
     setManualCopy(null);
-    setCopiedSlug(slug);
+    setCopiedSlug(campaign.slug);
     setTimeout(() => setCopiedSlug(null), 2000);
   };
 
   const handleShareWhatsApp = (campaign: Campaign) => {
-    const link = getPartnerTrackingUrl(campaign.slug);
-    const text = encodeURIComponent(
-      `Open an account on ${campaign.name} (${campaign.companyName})!\nRequired Action: ${campaign.requiredAction}\nApply here: ${link}`
-    );
-    window.open(`https://wa.me/?text=${text}`, '_blank');
+    const link = getCampaignTrackingUrl(campaign);
+    if (!link) return;
+    window.open(campaignWhatsAppShareUrl(campaign, link), '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -303,7 +334,8 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({
                           variant="secondary"
                           size="sm"
                           fullWidth
-                          onClick={() => handleCopyPartnerLink(campaign.slug)}
+                          disabled={isAuthLoading || (isAuthenticated && (partnerCampaignLinksLoading || !getCampaignTrackingUrl(campaign)))}
+                          onClick={() => void handleCopyPartnerLink(campaign)}
                           className="py-1.5! text-sm!"
                         >
                           {copiedSlug === campaign.slug ? (
@@ -317,6 +349,7 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({
                         <Button
                           variant="primary"
                           size="sm"
+                          disabled={isAuthLoading || (isAuthenticated && (partnerCampaignLinksLoading || !getCampaignTrackingUrl(campaign)))}
                           onClick={() => handleShareWhatsApp(campaign)}
                           className="py-1.5! px-2.5! bg-[#25D366]! text-black! hover:bg-[#20ba59]!"
                           aria-label="Share on WhatsApp"
@@ -324,6 +357,13 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({
                           <Share2 className="w-3.5 h-3.5" />
                         </Button>
                       </div>
+
+                      {isAuthenticated && partnerCampaignLinksError && (
+                        <p className="text-xs text-amber-300" role="status">
+                          Could not load your campaign link.{' '}
+                          <button type="button" className="underline" onClick={() => setPartnerCampaignLinksRevision(value => value + 1)}>Retry</button>
+                        </p>
+                      )}
 
                       <div className="flex items-center justify-between gap-2">
                         <Button
