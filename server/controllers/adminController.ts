@@ -18,6 +18,7 @@ import { isValidPayoutAmount } from '../services/partnerPayout.ts';
 import { adminApprovedReferralLeadCriteria } from '../services/referralReward.ts';
 import { REFERRAL_REWARD_AMOUNT_INR, REFERRAL_REWARD_REQUIRED_LEADS } from '../../shared/referralReward.ts';
 import { isEligiblePercentageCampaign, isValidPercentageRate } from '../services/percentagePayout.ts';
+import { announcementStateForCampaignCreate, announcementStateForFirstPublication, campaignEmailNotificationsEnabled } from '../services/campaignEmailNotifications.ts';
 
 const campaignFields = ['name', 'slug', 'companyName', 'campaignType', 'description', 'requiredAction', 'payout', 'payoutType', 'payoutBasis', 'payoutPercentage', 'currency', 'payoutTerms', 'rules', 'terms', 'status', 'logoUrl', 'baseTrackingUrl', 'startDate', 'endDate', 'isFeatured', 'sortOrder'];
 const termFields = ['eligibility', 'validationRejection', 'payoutTimeline', 'duplicateFraudRules'] as const;
@@ -113,11 +114,14 @@ export const createAdminCampaign = async (req: Request, res: Response, next: Nex
     if (input.campaignType !== undefined && !(await validCategory(input.campaignType))) {
       res.status(400).json({ success: false, message: 'Choose a configured campaign category from Settings.' }); return;
     }
+    input.firstPublicationAnnouncementState = announcementStateForCampaignCreate(input.status ?? 'LIVE', campaignEmailNotificationsEnabled());
     const campaign = await Campaign.create(input);
     await writeAudit(req, 'CAMPAIGN_CREATED', 'Campaign', String(campaign._id), undefined, { name: campaign.name, payout: campaign.payout });
     if (campaign.status === 'LIVE') {
       const partners = await Partner.find({ accountStatus: 'ACTIVE' }).select('partnerId').lean().exec();
       await notifyPartners(partners.map((partner) => partner.partnerId), 'NEW_CAMPAIGN', 'New campaign available', `${campaign.name} is now available.` , 'CAMPAIGN', String(campaign._id));
+      // The intent is stored with the campaign itself; the worker recovers it
+      // asynchronously, even if audit or unrelated follow-up work fails.
     }
     res.status(201).json({ success: true, data: serializeAdminCampaign(campaign) });
   } catch (error) { next(error); }
@@ -154,6 +158,8 @@ export const updateAdminCampaign = async (req: Request, res: Response, next: Nex
     const payoutError = validateCampaignPayout(updates, before);
     if (payoutError) { res.status(400).json({ success: false, message: payoutError }); return; }
     const oldPayout = before.payout;
+    const firstPublicationState = announcementStateForFirstPublication(updates.status, before.firstPublicationAnnouncementState, campaignEmailNotificationsEnabled());
+    if (firstPublicationState) updates.firstPublicationAnnouncementState = firstPublicationState;
     const campaign: any = await Campaign.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true }).select('+baseTrackingUrl').exec();
     await writeAudit(req, 'CAMPAIGN_UPDATED', 'Campaign', String(campaign._id), { name: before.name, payout: oldPayout, status: before.status }, { name: campaign.name, payout: campaign.payout, status: campaign.status });
     if (updates.payout !== undefined && updates.payout !== oldPayout) {

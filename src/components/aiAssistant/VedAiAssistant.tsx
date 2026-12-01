@@ -1,7 +1,7 @@
 import React, { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, ExternalLink, MessageCircle, Minus, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { AssistantAction, AssistantReply, AssistantTrackingLink, sendAssistantMessage } from '../../services/aiAssistantApi.ts';
-import { validateAssistantAction, validateAssistantTrackingLink } from './assistantSafety.ts';
+import { validateAssistantAction, validateAssistantTrackingLinks } from './assistantSafety.ts';
 import './ved-ai-assistant.css';
 
 type ChatMessage = {
@@ -72,7 +72,7 @@ export const VedAiAssistant: React.FC<{
       const reply: AssistantReply = await sendAssistantMessage(message, authenticatedPartner, controller.signal);
       if (controller.signal.aborted || identityRef.current !== capturedIdentity) return;
       const actions = (Array.isArray(reply.actions) ? reply.actions : []).map(validateAssistantAction).filter((item): item is AssistantAction => Boolean(item));
-      const trackingLinks = (Array.isArray(reply.trackingLinks) ? reply.trackingLinks : []).map(link => validateAssistantTrackingLink(link, window.location.origin, import.meta.env.DEV)).filter((item): item is AssistantTrackingLink => Boolean(item));
+      const trackingLinks = validateAssistantTrackingLinks(reply.trackingLinks, window.location.origin, import.meta.env.DEV);
       setMessages(previous => [...previous, newMessage('assistant', reply.text.slice(0, 1600), { actions, trackingLinks })]);
     } catch (error: any) {
       if (controller.signal.aborted || identityRef.current !== capturedIdentity) return;

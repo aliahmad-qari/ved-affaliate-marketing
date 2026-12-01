@@ -40,19 +40,19 @@ test('sub-team summaries count only directly attributed leads and approved or pa
   ]);
 });
 
-test('public resolution binds sub-team identity to the original active parent and campaign', async (t) => {
+test('public resolution binds sub-team identity to the canonical campaign ID and parent even after a slug change', async (t) => {
   const query = (value: any) => ({ select() { return this; }, lean() { return this; }, exec: async () => value });
   const link: any = { _id: 'link-1', partnerId: 'VED-PTR-123' };
   const partner: any = { partnerId: 'VED-PTR-123', referralCode: 'REF-123' };
   t.mock.method(PartnerSubTeamLink, 'findOne', (filter: any) => {
-    assert.deepEqual(filter, { trackingId: 'opaque', campaignId: 'campaign-1', campaignSlug: 'campaign', status: 'ACTIVE' });
+    assert.deepEqual(filter, { trackingId: 'opaque', campaignId: 'campaign-1', status: 'ACTIVE' });
     return query(link) as any;
   });
   t.mock.method(Partner, 'findOne', (filter: any) => {
     assert.deepEqual(filter, { partnerId: 'VED-PTR-123', referralCode: 'REF-123', accountStatus: 'ACTIVE' });
     return { ...query(partner), select() { return query(partner); } } as any;
   });
-  const resolved = await resolveSubTeamPartner('campaign', { _id: 'campaign-1' }, 'REF-123', 'VED-PTR-123', 'opaque');
+  const resolved = await resolveSubTeamPartner('renamed-campaign', { _id: 'campaign-1' }, 'REF-123', 'VED-PTR-123', 'opaque');
   assert.equal(resolved.partner, partner);
   assert.equal(resolved.link, link);
 });

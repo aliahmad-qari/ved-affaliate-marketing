@@ -12,6 +12,7 @@ import { resolvePartnerOwnedSubTeamLink } from '../services/subTeamAttribution.t
 import { adminApprovedReferralLeadCriteria, isAdminApprovedReferralLead } from '../services/referralReward.ts';
 import { REFERRAL_REWARD_AMOUNT_INR, REFERRAL_REWARD_REQUIRED_LEADS } from '../../shared/referralReward.ts';
 import { buildPartnerCampaignTrackingUrl, partnerPublicBaseUrl } from '../services/partnerCampaignLink.ts';
+import { getOrCreateCampaignShortUrl } from '../services/campaignShortLinks.ts';
 
 // Manual reports are accepted for LIVE and PAUSED campaigns.
 async function getReportCampaigns(): Promise<any[]> {
@@ -73,9 +74,11 @@ export const getPartnerCampaigns = async (req: Request, res: Response, next: Nex
 
     const baseUrl = partnerPublicBaseUrl(req);
 
-    const enhanced = campaigns.map((camp) => {
+    const enhanced = await Promise.all(campaigns.map(async (camp) => {
       // Future-safe partner tracking link with referral and partner ID parameters
-      const trackingUrl = buildPartnerCampaignTrackingUrl(baseUrl, camp.slug, partner.referralCode, partner.partnerId);
+      const context = { campaignId: String(camp._id), campaignSlug: camp.slug, referralCode: partner.referralCode, partnerId: partner.partnerId };
+      const trackingUrl = await getOrCreateCampaignShortUrl(req, context)
+        || buildPartnerCampaignTrackingUrl(baseUrl, camp.slug, partner.referralCode, partner.partnerId);
       const whatsappText = encodeURIComponent(
         `Open a verified account on ${camp.name} (${camp.companyName})!\nRequired Action: ${camp.requiredAction}\nJoin here: ${trackingUrl}`
       );
@@ -92,7 +95,7 @@ export const getPartnerCampaigns = async (req: Request, res: Response, next: Nex
         canSubmitNew: ['LIVE', 'PAUSED'].includes(camp.status),
         canUpdateExisting: ['LIVE', 'PAUSED'].includes(camp.status),
       };
-    });
+    }));
 
     res.status(200).json({
       success: true,

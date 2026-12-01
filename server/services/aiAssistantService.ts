@@ -5,6 +5,7 @@ import { PartnerSubTeamLink } from '../models/PartnerSubTeamLink.ts';
 import { WalletTransaction } from '../models/WalletTransaction.ts';
 import { buildSubTeamTrackingUrl } from './subTeamAttribution.ts';
 import { buildPartnerCampaignTrackingUrl, partnerPublicBaseUrl } from './partnerCampaignLink.ts';
+import { getOrCreateCampaignShortUrl } from './campaignShortLinks.ts';
 import { adminApprovedReferralLeadCriteria } from './referralReward.ts';
 import { getMonthlyLeaderboard } from './monthlyLeaderboard.ts';
 import { monthKeyInTimeZone } from '../../shared/monthlyLeaderboard.ts';
@@ -237,10 +238,13 @@ export async function getPartnerPrivateAssistantAnswer(input: {
     const matched = campaigns.filter(campaign => query.includes(String(campaign.name).toLowerCase()) || query.includes(String(campaign.slug).toLowerCase()));
     const selected = (matched.length ? matched : campaigns).slice(0, 10);
     const base = partnerPublicBaseUrl(input.req);
-    const links = selected.map(campaign => ({
+    const links = await Promise.all(selected.map(async campaign => ({
       label: campaign.name,
-      url: buildPartnerCampaignTrackingUrl(base, campaign.slug, input.referralCode, partnerId),
-    }));
+      url: await getOrCreateCampaignShortUrl(input.req, {
+        campaignId: String(campaign._id), campaignSlug: campaign.slug,
+        partnerId, referralCode: input.referralCode,
+      }) || buildPartnerCampaignTrackingUrl(base, campaign.slug, input.referralCode, partnerId),
+    })));
     const message = responseLanguage(sanitized.text, {
       en: matched.length ? 'Here is your existing tracking link for the matching campaign. Copy it using the button below.' : 'Here are your links for currently available campaigns. Copy the one you want to share.',
       hi: matched.length ? 'यह आपके मिलते-जुलते campaign का मौजूदा tracking link है। नीचे दिए button से copy करें।' : 'ये अभी उपलब्ध campaigns के आपके tracking links हैं। साझा करने के लिए नीचे से copy करें।',
@@ -256,10 +260,13 @@ export async function getPartnerPrivateAssistantAnswer(input: {
     const campaigns: any[] = campaignIds.length ? await Campaign.find({ _id: { $in: campaignIds } }).select('_id name').lean().exec() : [];
     const names = new Map(campaigns.map(campaign => [String(campaign._id), String(campaign.name)]));
     const base = partnerPublicBaseUrl(input.req);
-    const activeLinks = links.filter(link => link.status === 'ACTIVE').map(link => ({
+    const activeLinks = await Promise.all(links.filter(link => link.status === 'ACTIVE').map(async link => ({
       label: `${link.name} — ${names.get(String(link.campaignId)) || link.campaignSlug}`,
-      url: buildSubTeamTrackingUrl(base, link.campaignSlug, input.referralCode, partnerId, link.trackingId),
-    }));
+      url: await getOrCreateCampaignShortUrl(input.req, {
+        campaignId: String(link.campaignId), campaignSlug: link.campaignSlug,
+        partnerId, referralCode: input.referralCode, subTeamTrackingId: link.trackingId,
+      }) || buildSubTeamTrackingUrl(base, link.campaignSlug, input.referralCode, partnerId, link.trackingId),
+    })));
     return { text: responseLanguage(sanitized.text, {
       en: activeLinks.length ? 'These are your active sub-team links. Archived links are not included.' : 'You do not currently have active sub-team links.',
       hi: activeLinks.length ? 'ये आपके active sub-team links हैं। Archived links शामिल नहीं हैं।' : 'आपके पास अभी कोई active sub-team link नहीं है।',

@@ -4,6 +4,7 @@ import { Campaign } from '../models/Campaign.ts';
 import { Lead } from '../models/Lead.ts';
 import { PartnerSubTeamLink } from '../models/PartnerSubTeamLink.ts';
 import { buildSubTeamTrackingUrl, summarizeSubTeamLinks } from '../services/subTeamAttribution.ts';
+import { getOrCreateCampaignShortUrl } from '../services/campaignShortLinks.ts';
 
 const ownerId = (req: Request) => String(req.user?.partnerId || '').toUpperCase();
 const cleanName = (value: unknown) => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
@@ -21,14 +22,19 @@ function publicBaseUrl(req: Request): string {
   return `${protocol}://${req.get('host') || 'localhost'}`;
 }
 
-function serialize(link: any, baseUrl: string, partner: any, stats: any, campaignName = link.campaignSlug) {
+async function serialize(req: Request, link: any, baseUrl: string, partner: any, stats: any, campaignName = link.campaignSlug) {
   const { trackingId, ...safeLink } = link;
+  const longUrl = link.status === 'ACTIVE'
+    ? buildSubTeamTrackingUrl(baseUrl, link.campaignSlug, partner.referralCode, partner.partnerId, trackingId)
+    : undefined;
+  const trackingUrl = longUrl ? await getOrCreateCampaignShortUrl(req, {
+    campaignId: String(link.campaignId), campaignSlug: link.campaignSlug, partnerId: partner.partnerId,
+    referralCode: partner.referralCode, subTeamTrackingId: trackingId,
+  }) || longUrl : undefined;
   return {
     ...safeLink,
     campaignName,
-    trackingUrl: link.status === 'ACTIVE'
-      ? buildSubTeamTrackingUrl(baseUrl, link.campaignSlug, partner.referralCode, partner.partnerId, trackingId)
-      : undefined,
+    trackingUrl,
     leads: stats?.leads || 0,
     approvedConversions: stats?.approvedConversions || 0,
     attributedEarnings: Math.round((stats?.attributedEarnings || 0) * 100) / 100,
@@ -47,7 +53,7 @@ export const listPartnerSubTeamLinks = async (req: Request, res: Response, next:
       .select('subTeamLinkId status payoutSnapshot').lean().exec() : [];
     const stats = new Map(summarizeSubTeamLinks(links, leads).map(item => [String(item._id), item]));
     res.set('Cache-Control', 'private, no-store');
-    res.json({ success: true, data: links.map(link => serialize(link, publicBaseUrl(req), partner, stats.get(String(link._id)), campaignNames.get(link.campaignId))) });
+    res.json({ success: true, data: await Promise.all(links.map(link => serialize(req, link, publicBaseUrl(req), partner, stats.get(String(link._id)), campaignNames.get(link.campaignId)))) });
   } catch (error) { next(error); }
 };
 
@@ -76,7 +82,7 @@ export const createPartnerSubTeamLink = async (req: Request, res: Response, next
         if (error?.code !== 11000 || attempt === 2) throw error;
       }
     }
-    res.status(201).json({ success: true, data: serialize(link.toObject(), publicBaseUrl(req), partner, null, campaign.name) });
+    res.status(201).json({ success: true, data: await serialize(req, link.toObject(), publicBaseUrl(req), partner, null, campaign.name) });
   } catch (error) { next(error); }
 };
 
@@ -98,6 +104,6 @@ export const updatePartnerSubTeamLink = async (req: Request, res: Response, next
     ).lean().exec();
     if (!link) { res.status(404).json({ success: false, message: 'Sub-team link not found.' }); return; }
     const campaign: any = await Campaign.findById(link.campaignId).select('name').lean().exec();
-    res.json({ success: true, data: serialize(link, publicBaseUrl(req), req.user, null, campaign?.name || link.campaignSlug) });
+    res.json({ success: true, data: await serialize(req, link, publicBaseUrl(req), req.user, null, campaign?.name || link.campaignSlug) });
   } catch (error) { next(error); }
 };

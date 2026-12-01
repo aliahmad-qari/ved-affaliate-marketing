@@ -3,6 +3,7 @@ import path from 'path';
 import express from 'express';
 import { app } from './app.ts';
 import { connectDatabase } from './config/db.ts';
+import { startCampaignAnnouncementWorker } from './services/campaignEmailNotifications.ts';
 
 dotenv.config();
 
@@ -23,6 +24,9 @@ export const startServer = async () => {
   if (!connected && process.env.NODE_ENV === 'production') {
     throw new Error('MongoDB is unavailable; refusing to start with volatile storage in production.');
   }
+  // Worker startup is opt-in and verifies the prepared event/recipient indexes
+  // before any queue write. It never scans or sends historical campaigns.
+  if (connected && process.env.VED_CAMPAIGN_EMAIL_NOTIFICATIONS_ENABLED === 'true') startCampaignAnnouncementWorker();
 
   // If in production and dist exists, serve frontend static files
   if (process.env.NODE_ENV === 'production') {

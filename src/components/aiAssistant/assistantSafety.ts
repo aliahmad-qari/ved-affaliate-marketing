@@ -15,8 +15,16 @@ export function validateAssistantTrackingLink(link: AssistantTrackingLink, curre
     const sameHost = url.hostname.toLowerCase() === current.hostname.toLowerCase();
     const localDev = ['localhost', '127.0.0.1'].includes(url.hostname) && url.protocol === 'http:';
     const safeProtocol = url.protocol === 'https:' || (localDev && development);
-    if (!safeProtocol || (!sameHost && !officialHost) || !/^\/campaigns\/[A-Za-z0-9%_-]+$/.test(url.pathname)
-      || !url.searchParams.get('ref') || !url.searchParams.get('pid')) return null;
+    const safeShortLink = /^\/c\/[A-Za-z0-9_-]{16}$/.test(url.pathname) && url.search === '' && url.hash === '';
+    const safeLongLink = /^\/campaigns\/[A-Za-z0-9%_-]+$/.test(url.pathname)
+      && Boolean(url.searchParams.get('ref')) && Boolean(url.searchParams.get('pid'));
+    if (!safeProtocol || (!sameHost && !officialHost) || (!safeShortLink && !safeLongLink)) return null;
     return { label: link.label, url: url.toString() };
   } catch { return null; }
+}
+
+export function validateAssistantTrackingLinks(links: unknown, currentOrigin: string, development = false): AssistantTrackingLink[] {
+  if (!Array.isArray(links)) return [];
+  return links.map(link => validateAssistantTrackingLink(link, currentOrigin, development))
+    .filter((link): link is AssistantTrackingLink => Boolean(link));
 }

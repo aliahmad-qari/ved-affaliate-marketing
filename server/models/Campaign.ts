@@ -70,6 +70,11 @@ const CampaignSchema: Schema = new Schema(
       default: 'LIVE',
       index: true,
     },
+    // Durable, first-publication notification intent. Only a genuine first
+    // publication while the feature is enabled is queued; old LIVE campaigns
+    // and later pause/resume cycles never acquire a pending intent.
+    firstPublicationAnnouncementState: { type: String, enum: ['NEVER_PUBLISHED', 'PENDING', 'ENQUEUED', 'DISABLED'], default: undefined },
+    firstPublicationAnnouncementEventId: { type: String, default: undefined },
     logoUrl: {
       type: String,
       default: '',
@@ -112,6 +117,8 @@ const CampaignSchema: Schema = new Schema(
         // Strip sensitive internal fields from output
         delete ret.baseTrackingUrl;
         delete ret.logoImage;
+        delete ret.firstPublicationAnnouncementState;
+        delete ret.firstPublicationAnnouncementEventId;
         delete ret.__v;
         return ret;
       },

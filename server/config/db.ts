@@ -3,14 +3,16 @@ import mongoose from 'mongoose';
 let isConnected = false;
 
 export function databaseConnectionOptions(environment = process.env.NODE_ENV) {
-  const production = environment === 'production';
+  // Only explicitly local/test environments may let Mongoose create schema
+  // objects implicitly. Staging is treated as an approved production-like env.
+  const allowAutomaticSchemaInitialization = environment === 'development' || environment === 'test';
   return {
     serverSelectionTimeoutMS: 5000,
     connectTimeoutMS: 10000,
     // Production indexes and collections are prepared through reviewed operations, not app startup.
     // Preserve Mongoose's existing development/test initialization behavior.
-    autoIndex: !production,
-    autoCreate: !production,
+    autoIndex: allowAutomaticSchemaInitialization,
+    autoCreate: allowAutomaticSchemaInitialization,
   };
 }
 

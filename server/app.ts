@@ -17,6 +17,9 @@ import rateLimit from 'express-rate-limit';
 import { getPublicSuccessfulLeads } from './controllers/publicLeaderboardController.ts';
 import { postPublicAssistant } from './controllers/aiAssistantController.ts';
 import { publicAssistantRateLimit } from './middleware/aiAssistantRateLimit.ts';
+import { redirectCampaignShortLink } from './controllers/campaignShortLinkController.ts';
+import { campaignShortLinkRateLimit } from './middleware/campaignShortLinkRateLimit.ts';
+import { getCampaignUnsubscribePage, postCampaignUnsubscribe } from './controllers/campaignAnnouncementController.ts';
 
 const getAllowedOrigins = (): Set<string> => {
   const configuredOrigins = [
@@ -134,6 +137,12 @@ export const createApp = (): Express => {
   app.get('/api/public/successful-leads', rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false }), getPublicSuccessfulLeads);
   app.get('/api/public/site-settings', publicSiteSettings);
   app.post('/api/public/support/assistant', publicAssistantRateLimit, postPublicAssistant);
+  const campaignEmailPreferenceLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+  app.get('/api/public/campaign-email/unsubscribe', campaignEmailPreferenceLimit, getCampaignUnsubscribePage);
+  app.post('/api/public/campaign-email/unsubscribe', campaignEmailPreferenceLimit, postCampaignUnsubscribe);
+  // This resolver is independent of generation state so already-issued links
+  // continue working after VED_SHORT_LINKS_ENABLED is switched off.
+  app.get('/c/:token', campaignShortLinkRateLimit, redirectCampaignShortLink);
   app.use('/api/public/campaigns', campaignRoutes);
   app.use('/api/public/support', supportRoutes);
 

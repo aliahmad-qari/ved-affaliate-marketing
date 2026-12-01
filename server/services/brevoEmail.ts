@@ -40,6 +40,37 @@ async function sendBrevoEmail(email: string, message: { subject: string; htmlCon
   } catch { throw new Error(failureMessage); }
 }
 
+export type CampaignEmailDeliveryFailureKind = 'RETRYABLE' | 'PERMANENT' | 'UNKNOWN';
+export class CampaignEmailDeliveryError extends Error {
+  constructor(public readonly kind: CampaignEmailDeliveryFailureKind, public readonly safeCode: string) {
+    super('Campaign email delivery did not complete.');
+    this.name = 'CampaignEmailDeliveryError';
+  }
+}
+
+/** Uses existing Brevo credentials/sender while isolating bulk-send results from OTP/recovery. */
+export async function sendCampaignAnnouncementEmail(email: string, message: { subject: string; htmlContent: string; textContent: string }): Promise<void> {
+  let config: ReturnType<typeof recoveryEmailConfig>;
+  try { config = recoveryEmailConfig(); }
+  catch { throw new CampaignEmailDeliveryError('PERMANENT', 'EMAIL_CONFIG'); }
+  let response: Response;
+  try {
+    response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+      headers: { 'api-key': config.key, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ sender: { email: config.sender, name: config.name }, to: [{ email }], ...message }),
+    });
+  } catch {
+    // Timeout/network errors can occur after provider acceptance. Do not resend an ambiguous attempt.
+    throw new CampaignEmailDeliveryError('UNKNOWN', 'PROVIDER_RESULT_UNKNOWN');
+  }
+  await response.body?.cancel().catch(() => undefined);
+  if (response.status === 201) return;
+  if (response.status === 429) throw new CampaignEmailDeliveryError('RETRYABLE', 'PROVIDER_RATE_LIMIT');
+  if (response.status >= 500) throw new CampaignEmailDeliveryError('UNKNOWN', 'PROVIDER_RESULT_UNKNOWN');
+  throw new CampaignEmailDeliveryError('PERMANENT', `PROVIDER_REJECTED_${response.status}`);
+}
+
 export async function sendPasswordResetEmail(email: string, token: string): Promise<void> {
   const config = recoveryEmailConfig();
   const url = new URL('/reset-password', config.origin);

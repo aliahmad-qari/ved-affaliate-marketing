@@ -32,6 +32,7 @@ import {
 import { confirmAdvertiserReceipt, rejectPercentagePayoutEvidence, submitPercentagePayoutEvidence, verifyPercentagePayoutEvidence } from '../controllers/percentagePayoutController.ts';
 import { requirePercentagePayoutReadiness } from '../middleware/percentagePayoutReadiness.ts';
 import { exportAdminClickReport } from '../controllers/adminClickReportController.ts';
+import { confirmInitialCampaignAnnouncement, getInitialCampaignAnnouncementPreview, getInitialCampaignAnnouncementStatus, retryCampaignAnnouncementFailures } from '../controllers/campaignAnnouncementController.ts';
 
 const router = Router();
 const logoUpload = multer({
@@ -47,6 +48,10 @@ router.get('/dashboard', getAdminDashboard);
 router.get('/campaigns', getAdminCampaigns);
 router.post('/campaigns', createAdminCampaign);
 router.patch('/campaigns/:id', updateAdminCampaign);
+router.get('/campaign-email/initial/preview', getInitialCampaignAnnouncementPreview);
+router.get('/campaign-email/initial', getInitialCampaignAnnouncementStatus);
+router.post('/campaign-email/initial', confirmInitialCampaignAnnouncement);
+router.post('/campaign-email-events/:eventId/retry', retryCampaignAnnouncementFailures);
 router.delete('/campaigns/:id', archiveAdminCampaign);
 router.post('/campaigns/:id/logo', logoUpload.single('logo'), uploadCampaignLogo);
 router.get('/partners', listAdminPartners);

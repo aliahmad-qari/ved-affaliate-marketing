@@ -9,6 +9,7 @@ import { Campaign } from '../server/models/Campaign.ts';
 import { Lead } from '../server/models/Lead.ts';
 import { Partner } from '../server/models/Partner.ts';
 import { PartnerSubTeamLink } from '../server/models/PartnerSubTeamLink.ts';
+import { CampaignShortLink } from '../server/models/CampaignShortLink.ts';
 import { WalletTransaction } from '../server/models/WalletTransaction.ts';
 import { PartnerStore } from '../server/services/partnerStore.ts';
 import { postPublicAssistant } from '../server/controllers/aiAssistantController.ts';
@@ -181,12 +182,31 @@ test('assistant APIs are default-off, partner protected, no-store, isolated and 
   assert.deepEqual(campaignFilters.at(-1), { status: { $in: ['LIVE', 'PAUSED'] } });
   assert.equal(buildPartnerCampaignTrackingUrl('https://vedaffiliatepvtltd.com', 'synthetic-campaign', 'REF-A', 'VED-PTR-A'), linksResult.data.trackingLinks[0].url);
 
+  process.env.VED_SHORT_LINKS_ENABLED = 'true';
+  const shortMappings = new Map<string, string>();
+  t.mock.method(CampaignShortLink, 'init', async () => CampaignShortLink as any);
+  t.mock.method(CampaignShortLink, 'findOneAndUpdate', (context: any, update: any) => {
+    const key = [context.campaignId, context.partnerId, context.referralCode, context.subTeamTrackingId].join('|');
+    if (!shortMappings.has(key)) shortMappings.set(key, update.$setOnInsert.token);
+    return chain(shortMappings.get(key));
+  });
+  t.mock.method(CampaignShortLink, 'findOne', (context: any) => {
+    const key = [context.campaignId, context.partnerId, context.referralCode, context.subTeamTrackingId].join('|');
+    return chain({ token: shortMappings.get(key) });
+  });
+  const shortLinkResponse = await post('/api/partner/assistant', { message: 'Give me my tracking link for Synthetic Campaign' }, token);
+  const shortLinkResult = await shortLinkResponse.json();
+  assert.match(shortLinkResult.data.trackingLinks[0].url, /^https:\/\/vedaffiliatepvtltd\.com\/c\/[A-Za-z0-9_-]{16}$/);
+  assert.equal(shortLinkResult.data.trackingLinks[0].label, 'Synthetic Campaign');
+  assert.equal(groqPayloads.length, linksBefore, 'the private short tracking URL never reaches Groq');
+
   subTeamRows = [{ partnerId: 'VED-PTR-A', campaignId: 'campaign-1', campaignSlug: 'synthetic-campaign', name: 'North Team', trackingId: 'synthetic-subteam-token', status: 'ACTIVE' }];
   const subteamResponse = await post('/api/partner/assistant', { message: 'Show my active sub-team links' }, token);
   const subteamResult = await subteamResponse.json();
   assert.equal(subteamResponse.status, 200);
   assert.deepEqual(subTeamFilters.at(-1), { partnerId: 'VED-PTR-A' });
-  assert.match(subteamResult.data.trackingLinks[0].url, /ref=REF-A&pid=VED-PTR-A&subteam=synthetic-subteam-token/);
+  assert.match(subteamResult.data.trackingLinks[0].url, /^https:\/\/vedaffiliatepvtltd\.com\/c\/[A-Za-z0-9_-]{16}$/);
+  assert.ok(shortMappings.has('campaign-1|VED-PTR-A|REF-A|synthetic-subteam-token'), 'the short mapping retains authenticated partner, referral and sub-team context');
   assert.equal(groqPayloads.length, linksBefore, 'private sub-team link does not pass through Groq');
 
   const walletResponse = await post('/api/partner/assistant', { message: 'What is my available wallet balance?' }, token);
@@ -219,9 +239,9 @@ test('assistant APIs are default-off, partner protected, no-store, isolated and 
   const limited = await post('/api/public/support/assistant', { message: 'How do I become a partner?' });
   assert.equal(limited.status, 429);
   assert.equal(groqPayloads.length, groqCount + 20, 'rate-limited request does not reach Groq');
-  for (let index = 0; index < 20; index++) {
+  for (let index = 0; index < 19; index++) {
     const response = await post('/api/partner/assistant', { message: 'How many leads do I have?' }, token);
-    assert.equal(response.status, 200, `partner request ${index + 11} remains inside the 30-request partner limit`);
+    assert.equal(response.status, 200, `partner request ${index + 12} remains inside the 30-request partner limit`);
   }
   const privateLimited = await post('/api/partner/assistant', { message: 'How many leads do I have?' }, token);
   assert.equal(privateLimited.status, 429, 'authenticated partner requests are limited per partner as well as per IP');

@@ -24,11 +24,13 @@ export function summarizeSubTeamLinks(links: any[], leads: any[]) {
   }));
 }
 
-export async function resolveSubTeamPartner(slug: string, campaign: any, referralCode: string, parentPartnerId: string, trackingId: string, allowArchived = false) {
+export async function resolveSubTeamPartner(_slug: string, campaign: any, referralCode: string, parentPartnerId: string, trackingId: string, allowArchived = false) {
+  // Campaign database identity is canonical. A slug edit must not invalidate an
+  // already-shared sub-team link; the supplied campaign has already been
+  // resolved as active, and the link is still bound to its ID and parent.
   const link = await PartnerSubTeamLink.findOne({
     trackingId,
     campaignId: String(campaign._id),
-    campaignSlug: slug,
     status: allowArchived ? { $in: ['ACTIVE', 'ARCHIVED'] } : 'ACTIVE',
   }).lean().exec();
   if (!link || link.partnerId !== parentPartnerId.toUpperCase()) {
