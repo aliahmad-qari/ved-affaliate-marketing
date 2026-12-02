@@ -201,7 +201,7 @@ async function eligiblePartnersPage(afterId = '', cutoffId = ''): Promise<any[]>
   if (!cutoffId || !Types.ObjectId.isValid(cutoffId)) return [];
   filter._id = { $lte: new Types.ObjectId(cutoffId) };
   if (afterId && Types.ObjectId.isValid(afterId)) filter._id.$gt = new Types.ObjectId(afterId);
-  return Partner.find(filter).select('_id partnerId email fullName payoutSettings').sort({ _id: 1 }).limit(PREPARE_BATCH_SIZE).lean().exec();
+  return Partner.find(filter).select('_id partnerId email fullName payoutSettings accountStatus').sort({ _id: 1 }).limit(PREPARE_BATCH_SIZE).lean().exec();
 }
 
 export async function latestPartnerRecipientCutoffId(): Promise<string> {
