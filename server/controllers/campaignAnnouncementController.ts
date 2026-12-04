@@ -8,8 +8,20 @@ import { campaignAnnouncementDigestEmail } from '../services/campaignAnnouncemen
 import {
   INITIAL_COMBINED_ANNOUNCEMENT_KEY, campaignAnnouncementCounts, campaignAnnouncementSnapshot,
   campaignEmailNotificationsEnabled, campaignEmailStorageReady, countEligibleCampaignRecipients, latestPartnerRecipientCutoffId,
+  manualCombinedAnnouncementUsage,
   enqueueInitialCombinedAnnouncement, retryFailedCampaignRecipients,
 } from '../services/campaignEmailNotifications.ts';
+
+async function currentManualAnnouncementStatus(now = new Date()) {
+  const usage = await manualCombinedAnnouncementUsage(now);
+  const events: any[] = await CampaignAnnouncementEvent.find({
+    kind: 'INITIAL_COMBINED', source: 'ADMIN_CONFIRMED', createdAt: { $gte: usage.start, $lt: usage.end },
+  }).sort({ createdAt: -1 }).select('_id announcementKey state source createdAt updatedAt').lean().exec();
+  return {
+    usage: { day: usage.day, used: usage.used, limit: usage.limit, remaining: usage.remaining },
+    events: await Promise.all(events.map(async event => ({ ...event, counts: await campaignAnnouncementCounts(String(event._id)) }))),
+  };
+}
 
 export async function getInitialCampaignAnnouncementPreview(_req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -19,6 +31,7 @@ export async function getInitialCampaignAnnouncementPreview(_req: Request, res: 
     const event = storageReady ? await CampaignAnnouncementEvent.findOne({ announcementKey: INITIAL_COMBINED_ANNOUNCEMENT_KEY }).select('_id state source createdAt').lean().exec() : null;
     const recipientCutoffId = storageReady ? await latestPartnerRecipientCutoffId() : '';
     const eligibleRecipientCount = storageReady ? await countEligibleCampaignRecipients(recipientCutoffId) : 0;
+    const manualStatus = storageReady ? await currentManualAnnouncementStatus() : { usage: { day: '', used: 0, limit: 2, remaining: 0 }, events: [] };
     const snapshots = campaigns.map(campaignAnnouncementSnapshot);
     const approvalDigest = crypto.createHash('sha256').update(JSON.stringify({ snapshots, recipientCutoffId, eligibleRecipientCount })).digest('hex');
     const preview = campaignAnnouncementDigestEmail({
@@ -27,6 +40,7 @@ export async function getInitialCampaignAnnouncementPreview(_req: Request, res: 
     });
     res.json({ success: true, data: {
       enabled: campaignEmailNotificationsEnabled(), storageReady, eligibleRecipientCount,
+      dailyUsage: manualStatus.usage, events: manualStatus.events, confirmationKey: crypto.randomBytes(24).toString('hex'),
       approvalDigest,
       existingEvent: event ? { ...event, counts: await campaignAnnouncementCounts(String(event._id)) } : null,
       preview: { ...preview, campaigns: snapshots, campaignCount: snapshots.length, payoutNote: 'Each partner receives applicable configured payout information; campaign terms and validation apply.' },
@@ -37,7 +51,8 @@ export async function getInitialCampaignAnnouncementPreview(_req: Request, res: 
 export async function confirmInitialCampaignAnnouncement(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     if (req.body?.confirm !== true) { res.status(400).json({ success: false, message: 'Explicit confirmation is required.' }); return; }
-    if (typeof req.body?.approvalDigest !== 'string' || !/^[a-f0-9]{64}$/.test(req.body.approvalDigest)) { res.status(400).json({ success: false, message: 'Reload the combined preview and confirm again.' }); return; }
+    if (typeof req.body?.approvalDigest !== 'string' || !/^[a-f0-9]{64}$/.test(req.body.approvalDigest)
+      || typeof req.body?.confirmationKey !== 'string' || !/^[a-f0-9]{48}$/.test(req.body.confirmationKey)) { res.status(400).json({ success: false, message: 'Reload the combined preview and confirm again.' }); return; }
     if (!campaignEmailNotificationsEnabled()) { res.status(409).json({ success: false, message: 'Campaign email notifications are disabled.' }); return; }
     if (!(await campaignEmailStorageReady(true))) { res.status(503).json({ success: false, message: 'Campaign notification collections and indexes are not prepared.' }); return; }
     const campaigns: any[] = await Campaign.find({ status: 'LIVE' }).sort({ sortOrder: 1, name: 1 }).lean().exec();
@@ -48,21 +63,27 @@ export async function confirmInitialCampaignAnnouncement(req: Request, res: Resp
     const submittedDigest = Buffer.from(req.body.approvalDigest, 'hex');
     const expectedDigest = Buffer.from(currentDigest, 'hex');
     if (!crypto.timingSafeEqual(submittedDigest, expectedDigest)) { res.status(409).json({ success: false, message: 'The live campaign list changed after preview. Review the refreshed preview before confirming.' }); return; }
-    const result = await enqueueInitialCombinedAnnouncement(campaigns, String(req.user?._id || 'ADMIN'), recipientCutoffId);
-    if (!result.queued) { res.status(503).json({ success: false, message: 'The announcement could not be queued. Campaign publication and existing email services are unaffected.' }); return; }
+    const result = await enqueueInitialCombinedAnnouncement(campaigns, String(req.user?._id || 'ADMIN'), recipientCutoffId, req.body.confirmationKey);
+    if (!result.queued) {
+      const status = await currentManualAnnouncementStatus();
+      const limited = result.reason === 'DAILY_LIMIT_REACHED';
+      res.status(limited ? 429 : result.reason === 'BUSY' ? 409 : 503).json({ success: false, message: limited ? 'Both combined campaign announcements for today have already been confirmed.' : result.reason === 'BUSY' ? 'Another announcement confirmation is processing. Retry this same confirmation.' : 'The announcement could not be queued. Campaign publication and existing email services are unaffected.', data: { dailyUsage: status.usage } });
+      return;
+    }
     await writeAudit(req, result.created ? 'INITIAL_CAMPAIGN_DIGEST_QUEUED' : 'INITIAL_CAMPAIGN_DIGEST_DUPLICATE_BLOCKED', 'CampaignAnnouncement', String(result.eventId), undefined, { campaignCount: campaigns.length });
     const event = await CampaignAnnouncementEvent.findById(result.eventId).select('_id state source createdAt').lean().exec();
-    res.status(result.created ? 202 : 200).json({ success: true, data: { created: result.created, alreadyExists: !result.created, event: event ? { ...event, counts: await campaignAnnouncementCounts(String(event._id)) } : null } });
+    const status = await currentManualAnnouncementStatus();
+    res.status(result.created ? 202 : 200).json({ success: true, data: { created: result.created, alreadyExists: !result.created, dailyUsage: status.usage, event: event ? { ...event, counts: await campaignAnnouncementCounts(String(event._id)) } : null } });
   } catch (error) { next(error); }
 }
 
 export async function getInitialCampaignAnnouncementStatus(_req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     res.set('Cache-Control', 'private, no-store');
-    if (!(await campaignEmailStorageReady())) { res.json({ success: true, data: { schemaReady: false, event: null, counts: null } }); return; }
+    if (!(await campaignEmailStorageReady())) { res.json({ success: true, data: { schemaReady: false, event: null, counts: null, dailyUsage: { day: '', used: 0, limit: 2, remaining: 0 }, events: [] } }); return; }
     const event: any = await CampaignAnnouncementEvent.findOne({ announcementKey: INITIAL_COMBINED_ANNOUNCEMENT_KEY }).select('_id announcementKey state source createdAt updatedAt').lean().exec();
-    if (!event) { res.json({ success: true, data: { schemaReady: true, event: null, counts: null } }); return; }
-    res.json({ success: true, data: { schemaReady: true, event, counts: await campaignAnnouncementCounts(String(event._id)) } });
+    const manualStatus = await currentManualAnnouncementStatus();
+    res.json({ success: true, data: { schemaReady: true, event, counts: event ? await campaignAnnouncementCounts(String(event._id)) : null, dailyUsage: manualStatus.usage, events: manualStatus.events } });
   } catch (error) { next(error); }
 }
 

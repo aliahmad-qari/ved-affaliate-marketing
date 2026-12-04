@@ -28,6 +28,8 @@ const WORKER_INTERVAL_MS = 1_200;
 const DISPATCH_LOCK_KEY = 'campaign-announcements';
 const DISPATCH_LEASE_MS = 5 * 60_000;
 export const INITIAL_COMBINED_ANNOUNCEMENT_KEY = 'initial-live-campaigns:v1';
+export const DAILY_MANUAL_ANNOUNCEMENT_LIMIT = 2;
+const MANUAL_ANNOUNCEMENT_LOCK_KEY = 'manual-combined-announcement-limit';
 
 let workerTimer: NodeJS.Timeout | null = null;
 let localWorkerRunning = false;
@@ -122,6 +124,24 @@ export function campaignAnnouncementSnapshot(campaign: any): Record<string, unkn
   };
 }
 
+export function manualAnnouncementBusinessDay(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const dayKey = `${values.year}-${values.month}-${values.day}`;
+  const midnightUtc = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)) - (5.5 * 60 * 60 * 1000);
+  return { dayKey, start: new Date(midnightUtc), end: new Date(midnightUtc + 24 * 60 * 60 * 1000) };
+}
+
+export async function manualCombinedAnnouncementUsage(now = new Date()) {
+  const day = manualAnnouncementBusinessDay(now);
+  const used = await CampaignAnnouncementEvent.countDocuments({
+    kind: 'INITIAL_COMBINED', source: 'ADMIN_CONFIRMED', createdAt: { $gte: day.start, $lt: day.end },
+  }).exec();
+  return { day: day.dayKey, used, limit: DAILY_MANUAL_ANNOUNCEMENT_LIMIT, remaining: Math.max(0, DAILY_MANUAL_ANNOUNCEMENT_LIMIT - used), start: day.start, end: day.end };
+}
+
 /**
  * Creates one durable event on the first LIVE publication only. It never scans
  * old campaigns and never waits for recipient preparation or provider delivery.
@@ -155,30 +175,46 @@ export async function enqueueCampaignAnnouncement(campaign: any, source: 'AUTO_L
   }
 }
 
-export async function enqueueInitialCombinedAnnouncement(campaigns: any[], requestedBy: string, recipientCutoffId?: string) {
+export async function enqueueInitialCombinedAnnouncement(campaigns: any[], requestedBy: string, recipientCutoffId: string | undefined, idempotencyKey: string, now = new Date()) {
   if (!campaignEmailNotificationsEnabled()) return { queued: false, created: false, reason: 'DISABLED' as const };
   if (!(await campaignEmailStorageReady())) return { queued: false, created: false, reason: 'SCHEMA_NOT_READY' as const };
   const snapshots = campaigns.filter(campaign => campaign?.status === 'LIVE').map(campaignAnnouncementSnapshot);
   if (!snapshots.length) return { queued: false, created: false, reason: 'NO_LIVE_CAMPAIGNS' as const };
-  const announcementKey = INITIAL_COMBINED_ANNOUNCEMENT_KEY;
+  if (!/^[a-f0-9]{48}$/.test(idempotencyKey)) return { queued: false, created: false, reason: 'INVALID_IDEMPOTENCY_KEY' as const };
+  const announcementKey = `manual-combined:${idempotencyKey}`;
+  const owner = crypto.randomUUID();
   try {
+    const acquired = await CampaignEmailDispatchLock.findOneAndUpdate({
+      key: MANUAL_ANNOUNCEMENT_LOCK_KEY,
+      $or: [{ leaseUntil: null }, { leaseUntil: { $lte: now } }],
+    }, { $set: { owner, leaseUntil: new Date(now.getTime() + 30_000) }, $setOnInsert: { dispatchDay: '', dispatchesToday: 0 } }, {
+      new: true, upsert: true, setDefaultsOnInsert: true,
+    }).select('_id').lean().exec();
+    if (!acquired) return { queued: false, created: false, reason: 'BUSY' as const };
+
+    const prior = await CampaignAnnouncementEvent.findOne({ announcementKey }).select('_id').lean().exec();
+    if (prior) return { queued: true, created: false, eventId: String(prior._id), reason: 'ALREADY_EXISTS' as const };
+
+    const usage = await manualCombinedAnnouncementUsage(now);
+    if (usage.used >= DAILY_MANUAL_ANNOUNCEMENT_LIMIT) return { queued: false, created: false, reason: 'DAILY_LIMIT_REACHED' as const, usage: { day: usage.day, used: usage.used, limit: usage.limit } };
     const latestPartner: any = recipientCutoffId === undefined
       ? await Partner.findOne({ role: 'PARTNER' }).select('_id').sort({ _id: -1 }).lean().exec()
       : { _id: recipientCutoffId };
-    const existing = await CampaignAnnouncementEvent.findOne({ announcementKey }).select('_id').lean().exec();
-    if (existing) return { queued: true, created: false, eventId: String(existing._id), reason: 'ALREADY_EXISTS' as const };
     const event = await CampaignAnnouncementEvent.create({
-      campaignId: announcementKey, announcementKey, kind: 'INITIAL_COMBINED', idempotencyKey: announcementKey,
+      campaignId: announcementKey, announcementKey, kind: 'INITIAL_COMBINED', idempotencyKey,
       campaignSnapshot: snapshots, recipientCutoffId: String(latestPartner?._id || ''), state: 'PREPARING', recipientCursor: '', leaseOwner: '', leaseUntil: null,
       requestedBy: String(requestedBy || 'ADMIN').slice(0, 120), source: 'ADMIN_CONFIRMED',
     });
-    return { queued: true, created: true, eventId: String(event._id), reason: 'OK' as const };
+    return { queued: true, created: true, eventId: String(event._id), reason: 'OK' as const, usage: { day: usage.day, used: usage.used + 1, limit: usage.limit } };
   } catch (error: any) {
     if (error?.code === 11000) {
-      const existing = await CampaignAnnouncementEvent.findOne({ announcementKey }).select('_id').lean().exec().catch(() => null);
-      if (existing) return { queued: true, created: false, eventId: String(existing._id), reason: 'ALREADY_EXISTS' as const };
+      const prior = await CampaignAnnouncementEvent.findOne({ announcementKey }).select('_id').lean().exec().catch(() => null);
+      if (prior) return { queued: true, created: false, eventId: String(prior._id), reason: 'ALREADY_EXISTS' as const };
+      return { queued: false, created: false, reason: 'BUSY' as const };
     }
     return { queued: false, created: false, reason: 'QUEUE_WRITE_FAILED' as const };
+  } finally {
+    await CampaignEmailDispatchLock.updateOne({ key: MANUAL_ANNOUNCEMENT_LOCK_KEY, owner }, { $set: { owner: '', leaseUntil: null } }).exec().catch(() => undefined);
   }
 }
 

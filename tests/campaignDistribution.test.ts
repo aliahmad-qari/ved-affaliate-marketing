@@ -175,6 +175,18 @@ test('campaign email queue is feature-flagged and idempotent under repeated and 
     storedEvents++;
     return event;
   });
+  let manualLockOwner = '';
+  t.mock.method(CampaignEmailDispatchLock, 'findOneAndUpdate', (_filter: any, update: any) => {
+    if (manualLockOwner) return query(null) as any;
+    manualLockOwner = update.$set.owner;
+    return query({ _id: 'manual-lock' }) as any;
+  });
+  t.mock.method(CampaignEmailDispatchLock, 'updateOne', (filter: any) => {
+    if (manualLockOwner === filter.owner) manualLockOwner = '';
+    return query({ modifiedCount: 1 }) as any;
+  });
+  t.mock.method(CampaignAnnouncementEvent, 'countDocuments', (filter: any) => query([...events.values()].filter(event =>
+    event.kind === filter.kind && event.source === filter.source && event.createdAt >= filter.createdAt.$gte && event.createdAt < filter.createdAt.$lt).length) as any);
   t.after(() => {
     mongoose.connection.readyState = previous.ready as any;
     if (previous.flag === undefined) delete process.env.VED_CAMPAIGN_EMAIL_NOTIFICATIONS_ENABLED; else process.env.VED_CAMPAIGN_EMAIL_NOTIFICATIONS_ENABLED = previous.flag;
@@ -192,14 +204,20 @@ test('campaign email queue is feature-flagged and idempotent under repeated and 
   assert.ok(results.every(result => result.queued));
   assert.equal((await enqueueCampaignAnnouncement({ _id: 'unmarked-legacy', status: 'LIVE' }, 'AUTO_LIVE')).reason, 'NO_FIRST_PUBLICATION_INTENT');
   assert.equal((await enqueueCampaignAnnouncement({ _id: 'queue-write-fails', status: 'LIVE', firstPublicationAnnouncementState: 'PENDING' }, 'AUTO_LIVE')).reason, 'QUEUE_WRITE_FAILED');
-  const initial = await Promise.all(Array.from({ length: 6 }, () => enqueueInitialCombinedAnnouncement([
+  const liveCampaigns = [
     { _id: 'live-1', name: 'One', status: 'LIVE' }, { _id: 'live-2', name: 'Two', status: 'LIVE' }, { _id: 'draft', name: 'Draft', status: 'DRAFT' },
-  ], 'admin-synthetic')));
-  assert.equal(initial.filter(result => result.created).length, 1);
-  const initialEvent = events.get('initial-live-campaigns:v1');
+  ];
+  const confirmationKey = 'a'.repeat(48);
+  const initial = await enqueueInitialCombinedAnnouncement(liveCampaigns, 'admin-synthetic', undefined, confirmationKey);
+  const retry = await enqueueInitialCombinedAnnouncement(liveCampaigns, 'admin-synthetic', undefined, confirmationKey);
+  assert.equal(initial.created, true);
+  assert.equal(retry.created, false);
+  assert.equal(retry.reason, 'ALREADY_EXISTS');
+  const initialEvent = events.get(`manual-combined:${confirmationKey}`);
   assert.equal(initialEvent.kind, 'INITIAL_COMBINED');
   assert.equal(initialEvent.campaignSnapshot.length, 2);
-  assert.ok(initial.every(result => result.queued));
+  assert.equal(initial.queued, true);
+  assert.equal(retry.queued, true);
 });
 
 test('campaign notification admin endpoints retain admin authentication', async t => {
