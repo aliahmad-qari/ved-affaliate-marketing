@@ -1,5 +1,6 @@
 import React from 'react';
 import { MessageSquare } from 'lucide-react';
+import './floating-controls.css';
 
 interface WhatsAppButtonProps {
   phoneNumber?: string;
@@ -24,10 +25,10 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Direct WhatsApp Support"
-        className={`fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-[#25D366] hover:bg-[#20ba59] text-white px-4 py-3 rounded-full shadow-lg shadow-[#25D366]/20 transition-all duration-200 hover:scale-105 active:scale-95 text-xs font-semibold tracking-wide ${className}`}
+        className={`ved-floating-control ved-whatsapp-support ${className}`}
       >
-        <MessageSquare className="w-4 h-4 fill-current" />
-        <span className="hidden sm:inline">WhatsApp Help</span>
+        <MessageSquare className="h-6 w-6 fill-current" aria-hidden="true" />
+        <span className="ved-floating-tooltip" role="tooltip">WhatsApp Help</span>
       </a>
     );
   }

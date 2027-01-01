@@ -29,9 +29,10 @@ function timeLabel(date: Date) {
 export const VedAiAssistant: React.FC<{
   authenticatedPartner: boolean;
   partnerKey: string;
+  openRequest?: number;
   onNavigate: (route: string) => void;
   onSessionExpired: () => void;
-}> = ({ authenticatedPartner, partnerKey, onNavigate, onSessionExpired }) => {
+}> = ({ authenticatedPartner, partnerKey, openRequest = 0, onNavigate, onSessionExpired }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([newMessage('assistant', WELCOME)]);
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(false);
@@ -58,6 +59,13 @@ export const VedAiAssistant: React.FC<{
   useEffect(() => {
     if (open && !minimized) bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [messages, typing, open, minimized]);
+
+  useEffect(() => {
+    if (openRequest > 0) {
+      setOpen(true);
+      setMinimized(false);
+    }
+  }, [openRequest]);
 
   const sendMessage = async (raw: string) => {
     const message = raw.trim();
@@ -138,6 +146,6 @@ export const VedAiAssistant: React.FC<{
         <p className="ved-ai-disclaimer">Never share passwords, OTPs, payment details or private documents.</p>
       </>}
     </section>}
-    {!open && <button type="button" className="ved-ai-launcher" aria-label="Open VED AI Assistant" aria-expanded="false" onClick={() => setOpen(true)}><MessageCircle size={22} /><span>VED AI Assistant</span><i aria-hidden="true" /></button>}
+    {!open && <button type="button" className="ved-ai-launcher" aria-label="Open VED AI Assistant" title="Open VED AI Assistant" aria-expanded="false" onClick={() => setOpen(true)}><MessageCircle size={22} /><span>VED AI Assistant</span><span className="ved-floating-tooltip" role="tooltip">VED AI Assistant</span><i aria-hidden="true" /></button>}
   </div>;
 };

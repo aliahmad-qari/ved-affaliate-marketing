@@ -3,7 +3,7 @@ import { ArrowRight, ShieldCheck, Headphones, ListChecks, TrendingUp, Coins, Han
 import { Button } from '../ui/Button.tsx';
 import tradingBackground from '../../assets/images/hero-trading-workstation.webp';
 
-export const HeroSection: React.FC<{ onNavigate: (tab: string) => void }> = ({ onNavigate }) => <section className="relative overflow-hidden border-b border-[#1C273C] bg-[#040b13] py-6 sm:py-10">
+export const HeroSection: React.FC<{ onNavigate: (tab: string) => void }> = ({ onNavigate }) => <section className="ved-home-hero relative overflow-hidden border-b border-[#1C273C] bg-[#040b13] py-6 sm:py-10">
   <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_20%,rgba(14,116,144,.17),transparent_55%)]" />
   <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="relative overflow-hidden rounded-2xl border border-[#17506b] bg-gradient-to-br from-[#092335] via-[#06121e] to-[#030912] p-5 sm:p-8 lg:p-10">
     <img src={tradingBackground} alt="" aria-hidden="true" fetchPriority="high" width={1536} height={1024} className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[65%_center]" />
@@ -14,7 +14,7 @@ export const HeroSection: React.FC<{ onNavigate: (tab: string) => void }> = ({ o
       <div className="min-w-0"><p className="mb-4 text-[10px] font-bold uppercase tracking-[.2em] text-[#e5c45a] sm:text-xs">Your growth partner in</p><h1 className="max-w-2xl text-3xl font-extrabold leading-[1.12] tracking-tight text-white sm:text-5xl xl:text-6xl">Financial Services <span className="mt-1 block text-[#f2ce63]">Partner Platform</span></h1>
         <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#bcc9da] sm:text-base">VED AFFILIATE connects partners with leading financial campaigns across Demat, Trading, Mutual Funds, Loans & More. Submit eligible leads and earn on verified conversions.</p>
         <div className="my-6 flex flex-wrap gap-x-5 gap-y-3 text-xs text-slate-200">{[[ShieldCheck,'Admin-reviewed leads'],[ListChecks,'Transparent earnings'],[Headphones,'Partner support']].map(([Icon,label]: any) => <span key={label} className="flex items-center gap-2"><Icon className="h-5 w-5 text-[#e5c45a]" />{label}</span>)}</div>
-        <div className="flex flex-col gap-3 min-[400px]:flex-row"><Button variant="primary" size="lg" onClick={() => onNavigate('campaigns')} className="justify-center rounded-full! bg-gradient-to-r from-[#f5d56a] to-[#dfb338] text-[#08101a]">Explore Campaigns <ArrowRight className="ml-2 h-4 w-4" /></Button><Button variant="outline" size="lg" onClick={() => onNavigate('register')} className="justify-center">Join Partner</Button></div>
+        <div className="flex flex-col gap-3 min-[400px]:flex-row"><Button variant="primary" size="lg" onClick={() => onNavigate('campaigns')} className="justify-center rounded-full!">Explore Campaigns <ArrowRight className="ml-2 h-4 w-4" /></Button><Button variant="secondary" size="lg" onClick={() => onNavigate('register')} className="ved-hero-secondary justify-center">Join Partner</Button></div>
         <p className="mt-4 text-xs text-[#AAB3C2]">Already a partner? <button onClick={() => onNavigate('login')} className="font-semibold text-[#f2ce63] underline-offset-4 hover:underline">Login to your dashboard</button></p>
       </div>
       <div className="relative min-w-0 lg:ml-auto lg:w-full lg:max-w-xs">

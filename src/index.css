@@ -2,27 +2,54 @@
 
 @layer base {
   :root {
-    --bg-primary: #070B14;
-    --surface-secondary: #0D1424;
-    --surface-card: #111A2D;
-    --accent-gold: #D4AF37;
-    --accent-gold-soft: #E5C35A;
-    --text-primary: #F8FAFC;
-    --text-secondary: #AAB3C2;
-    --border-subtle: #1C273C;
-    --border-gold: rgba(212, 175, 55, 0.25);
+    --ved-page-bg: #F8FAFC;
+    --ved-surface: #FFFFFF;
+    --ved-surface-muted: #F1F5F9;
+    --ved-surface-strong: #E2E8F0;
+    --ved-navy: #0F172A;
+    --ved-navy-deep: #0B0F17;
+    --ved-red: #DC2626;
+    --ved-red-deep: #991B1B;
+    --ved-red-primary: #B91C1C;
+    --ved-amber: #F59E0B;
+    --ved-amber-deep: #D97706;
+    --ved-amber-soft: #FCD34D;
+    --ved-text: #090E1A;
+    --ved-text-strong: #0B0F17;
+    --ved-text-paragraph: #334155;
+    --ved-text-secondary: #64748B;
+    --ved-text-muted: #94A3B8;
+    --ved-border: #E1E7EF;
+    --ved-border-strong: #CBD5E1;
+    --bg-primary: var(--ved-page-bg);
+    --surface-secondary: var(--ved-navy);
+    --surface-card: var(--ved-surface);
+    --accent-gold: var(--ved-amber);
+    --accent-gold-soft: var(--ved-amber-soft);
+    --text-primary: var(--ved-text-strong);
+    --text-secondary: var(--ved-text-secondary);
+    --border-subtle: var(--ved-border);
+    --border-gold: rgb(245 158 11 / 35%);
   }
 
   body {
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
+    background-color: var(--ved-page-bg);
+    color: var(--ved-text);
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, .font-display {
-    font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  }
+
+  h4, h5, h6 {
+    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  }
+
+  code, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 }
 
@@ -39,5 +66,280 @@
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #D4AF37;
+  background: #D97706;
+}
+
+/* Radhika-derived public/partner theme. Admin is intentionally outside this root. */
+.ved-public-app {
+  background: var(--ved-page-bg);
+  color: var(--ved-text);
+}
+
+.ved-public-app main {
+  background: var(--ved-page-bg);
+  color: var(--ved-text);
+}
+
+.ved-public-app [class*="bg-[#070B14]"],
+.ved-public-app [class*="bg-[#0D1424]"],
+.ved-public-app [class*="bg-[#111A2D]"],
+.ved-public-app [class*="bg-[#0E162A]"] {
+  background-color: var(--ved-surface) !important;
+}
+
+.ved-public-app [class*="bg-[#05080F]"],
+.ved-public-app [class*="bg-[#030509]"],
+.ved-public-app [class*="bg-[#080C16]"] {
+  background-color: var(--ved-navy-deep) !important;
+}
+
+.ved-public-app [class*="border-[#1C273C]"],
+.ved-public-app [class*="border-[#1E2E4E]"] {
+  border-color: var(--ved-border) !important;
+}
+
+.ved-public-app main [class*="text-[#F8FAFC]"] {
+  color: var(--ved-text-strong) !important;
+}
+
+.ved-public-app main [class*="text-[#AAB3C2]"] {
+  color: var(--ved-text-secondary) !important;
+}
+
+.ved-public-app main [class*="text-[#D4AF37]"] {
+  color: var(--ved-amber-deep) !important;
+}
+
+.ved-public-app main [class*="bg-[#D4AF37]"] {
+  color: #fff !important;
+  background: linear-gradient(90deg, var(--ved-red), var(--ved-red-deep)) !important;
+}
+
+.ved-public-app main [class*="hover:bg-[#E5C35A]"]:hover {
+  background: var(--ved-red-deep) !important;
+}
+
+/* Normalize legacy page-level utilities that remain in individual public and
+   partner components without touching the isolated admin surface. */
+.ved-public-app main [class*="bg-[#030b14]"],
+.ved-public-app main [class*="bg-[#03111f]"],
+.ved-public-app main [class*="bg-[#061421]"],
+.ved-public-app main [class*="bg-[#07101d]"],
+.ved-public-app main [class*="bg-[#080C16]"],
+.ved-public-app main [class*="bg-[#080D17]"],
+.ved-public-app main [class*="bg-[#080D19]"],
+.ved-public-app main [class*="bg-[#0A0F1D]"],
+.ved-public-app main [class*="bg-[#0A1224]"],
+.ved-public-app main [class*="bg-[#0B1220]"],
+.ved-public-app main [class*="bg-[#0B1325]"],
+.ved-public-app main [class*="bg-[#0b1525]"],
+.ved-public-app main [class*="bg-[#0b2030]"],
+.ved-public-app main [class*="bg-[#0D1424]"],
+.ved-public-app main [class*="bg-[#0d192b]"],
+.ved-public-app main [class*="bg-[#0E1526]"],
+.ved-public-app main [class*="bg-[#111A2D]"],
+.ved-public-app main [class*="bg-[#121D36]"],
+.ved-public-app main [class*="bg-[#16223B]"],
+.ved-public-app main [class*="bg-[#162340]"],
+.ved-public-app main [class*="bg-[#173247]"],
+.ved-public-app main [class*="bg-[#1b304b]"],
+.ved-public-app main [class*="bg-[#203755]"],
+.ved-public-app main [class*="bg-[#234263]"],
+.ved-public-app main [class*="bg-[#234459]"],
+.ved-public-app main [class*="bg-[#263650]"],
+.ved-public-app main [class*="bg-[#273650]"] {
+  background-color: var(--ved-surface) !important;
+  background-image: none !important;
+}
+
+.ved-public-app main [class*="from-[#030b14]"],
+.ved-public-app main [class*="from-[#03111f]"],
+.ved-public-app main [class*="from-[#061421]"],
+.ved-public-app main [class*="from-[#07101d]"],
+.ved-public-app main [class*="from-[#080D17]"],
+.ved-public-app main [class*="from-[#0A1224]"],
+.ved-public-app main [class*="from-[#0B1325]"],
+.ved-public-app main [class*="from-[#111A2D]"],
+.ved-public-app main [class*="from-[#121D36]"],
+.ved-public-app main [class*="from-[#16223B]"],
+.ved-public-app main [class*="from-[#162340]"],
+.ved-public-app main [class*="from-[#173247]"],
+.ved-public-app main [class*="from-[#234459]"] {
+  background-image: linear-gradient(135deg, var(--ved-surface), var(--ved-surface-muted)) !important;
+}
+
+.ved-public-app main [class*="border-[#1C273C]"],
+.ved-public-app main [class*="border-[#1E2E4E]"],
+.ved-public-app main [class*="border-[#263650]"],
+.ved-public-app main [class*="border-[#273650]"],
+.ved-public-app main [class*="border-[#234263]"],
+.ved-public-app main [class*="border-[#234459]"],
+.ved-public-app main [class*="border-[#246078]"],
+.ved-public-app main [class*="border-[#173247]"],
+.ved-public-app main [class*="border-[#35435C]"] {
+  border-color: var(--ved-border) !important;
+}
+
+.ved-public-app main [class*="text-[#F8FAFC]"],
+.ved-public-app main [class*="text-[#C5CDD9]"] {
+  color: var(--ved-text-strong) !important;
+}
+
+.ved-public-app main [class*="text-[#AAB3C2]"],
+.ved-public-app main [class*="text-[#718096]"] {
+  color: var(--ved-text-secondary) !important;
+}
+
+.ved-public-app main [class*="text-[#D4AF37]"],
+.ved-public-app main [class*="text-[#D4AF39]"],
+.ved-public-app main [class*="text-[#f2ce63]"] {
+  color: var(--ved-amber-deep) !important;
+}
+
+.ved-public-app main :is(h1, h2, h3, h4, h5, h6, p, span, strong, td, th, label).text-white {
+  color: var(--ved-text-strong) !important;
+}
+
+.ved-public-app main :is(p, span, strong, td, th, label).text-slate-200,
+.ved-public-app main :is(p, span, strong, td, th, label).text-slate-300 {
+  color: var(--ved-text-paragraph) !important;
+}
+
+.ved-public-app main :is(p, span, strong, td, th, label).text-slate-400,
+.ved-public-app main :is(p, span, strong, td, th, label).text-slate-500 {
+  color: var(--ved-text-secondary) !important;
+}
+
+.ved-public-app main .bg-slate-800 .text-slate-300,
+.ved-public-app main .bg-slate-800 .text-slate-400 {
+  color: #CBD5E1 !important;
+}
+
+.ved-public-app main [class*="bg-[#D4AF37]"] {
+  color: #fff !important;
+  background-color: var(--ved-red-primary) !important;
+  background-image: linear-gradient(90deg, var(--ved-red), var(--ved-red-deep)) !important;
+}
+
+.ved-public-app main [class*="hover:border-[#D4AF37]"]:hover,
+.ved-public-app main [class*="focus:border-[#D4AF37]"]:focus {
+  border-color: var(--ved-red-primary) !important;
+}
+
+.ved-public-app main [class*="hover:text-[#D4AF37]"]:hover,
+.ved-public-app main [class*="hover:text-[#F8FAFC]"]:hover {
+  color: var(--ved-red-primary) !important;
+}
+
+.ved-public-app main [class*="hover:bg-[#111A2D]"]:hover,
+.ved-public-app main [class*="hover:bg-[#162340]"]:hover {
+  background-color: var(--ved-surface-muted) !important;
+}
+
+/* Keep the shared public chrome on an intentional dark surface. */
+.ved-public-app header[class*="bg-[#05080F]"],
+.ved-public-app footer[class*="bg-[#030509]"] {
+  background-color: var(--ved-navy-deep) !important;
+  color: #F8FAFC;
+}
+
+.ved-public-app header [class*="text-[#AAB3C2]"],
+.ved-public-app footer [class*="text-[#AAB3C2]"] {
+  color: #CBD5E1 !important;
+}
+
+.ved-public-app header [class*="text-[#F8FAFC]"],
+.ved-public-app footer [class*="text-[#F8FAFC]"] {
+  color: #F8FAFC !important;
+}
+
+.ved-public-app header [class*="text-[#D4AF37]"],
+.ved-public-app footer [class*="text-[#D4AF37]"] {
+  color: var(--ved-amber-soft) !important;
+}
+
+.ved-public-app header [class*="bg-[#111A2D]"],
+.ved-public-app header [class*="bg-[#0A0F1E]"],
+.ved-public-app footer [class*="bg-[#080C16]"] {
+  background-color: var(--ved-navy) !important;
+}
+
+.ved-public-app header .ved-nav-login {
+  color: #F8FAFC !important;
+}
+
+.ved-public-app header .ved-nav-login:hover {
+  color: #FBBF24 !important;
+}
+
+.ved-public-app .ved-primary-button {
+  color: #fff !important;
+  background: linear-gradient(90deg, var(--ved-red), var(--ved-red-deep)) !important;
+}
+
+.ved-public-app .ved-primary-button:hover {
+  background: var(--ved-red-deep) !important;
+}
+
+.ved-public-app .ved-hero-secondary {
+  color: #fff !important;
+  background: rgb(15 23 42 / 82%) !important;
+  border-color: rgb(255 255 255 / 62%) !important;
+}
+
+.ved-public-app .ved-hero-secondary:hover {
+  color: #fff !important;
+  background: rgb(30 41 59 / 94%) !important;
+  border-color: #FBBF24 !important;
+}
+
+.ved-public-app main .ved-home-hero h1,
+.ved-public-app main .ved-home-hero h1.text-white,
+.ved-public-app main .ved-home-hero .text-white {
+  color: #fff !important;
+}
+
+.ved-public-app main .ved-home-hero h1 span,
+.ved-public-app main .ved-home-hero [class*="text-[#f2ce63]"],
+.ved-public-app main .ved-home-hero [class*="text-[#e5c45a]"] {
+  color: #FCD34D !important;
+}
+
+.ved-public-app main .ved-home-hero [class*="text-[#bcc9da]"],
+.ved-public-app main .ved-home-hero [class*="text-[#bdcce0]"],
+.ved-public-app main .ved-home-hero .text-slate-200 {
+  color: #E2E8F0 !important;
+}
+
+.ved-public-app main .ved-home-hero [class*="text-[#AAB3C2]"] {
+  color: #CBD5E1 !important;
+}
+
+.ved-public-app main .ved-home-hero .ved-primary-button {
+  color: #fff !important;
+}
+
+.ved-public-app :is(input, select, textarea) {
+  border-color: var(--ved-border-strong);
+  background-color: var(--ved-surface);
+  color: var(--ved-text);
+}
+
+.ved-public-app :is(input, select, textarea)::placeholder {
+  color: var(--ved-text-secondary);
+}
+
+.ved-public-app :is(input, select, textarea):focus-visible {
+  border-color: var(--ved-red-primary);
+  outline: 3px solid rgb(245 158 11 / 28%);
+  outline-offset: 1px;
+}
+
+.ved-public-app a {
+  color: inherit;
+}
+
+.ved-public-app button,
+.ved-public-app a {
+  -webkit-tap-highlight-color: transparent;
 }
