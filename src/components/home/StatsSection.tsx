@@ -43,7 +43,7 @@ export const StatsSection: React.FC = () => {
   ];
 
   return (
-    <section className="py-8 sm:py-10 bg-[#030b14] border-b border-[#173247]">
+    <section className="py-8 sm:py-10 bg-[#F8FAFC] border-b border-[#E1E7EF]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
           {stats.map((stat, idx) => {
@@ -51,20 +51,20 @@ export const StatsSection: React.FC = () => {
             return (
               <div
                 key={idx}
-                style={{ borderBottomColor: ['#19d6b1','#b694ff','#40bdff','#f2ce63'][idx] }} className="min-w-0 rounded-xl border border-b-4 border-[#20506c] bg-gradient-to-br from-[#0b2334] to-[#08101f] p-4 transition-colors hover:border-[#D4AF37]/50 sm:p-5"
+                style={{ borderBottomColor: ['#19d6b1','#b694ff','#40bdff','#f2ce63'][idx] }} className="min-w-0 rounded-xl border border-b-4 border-[#CBD5E1] bg-white p-4 shadow-sm transition-colors hover:border-[#B91C1C] sm:p-5"
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-[#AAB3C2] font-semibold">
+                  <span className="text-sm text-[#334155] font-semibold">
                     {stat.label}
                   </span>
                   <Icon aria-hidden="true" style={{ color: ['#19d6b1','#b694ff','#40bdff','#f2ce63'][idx] }} className="ml-2 h-6 w-6 shrink-0" strokeWidth={1.8} />
                 </div>
                 
-                <div className="mb-1 break-words font-mono text-2xl font-extrabold tabular-nums tracking-tight text-[#F8FAFC] min-[400px]:text-3xl sm:text-4xl">
+                <div className="mb-1 break-words font-mono text-2xl font-extrabold tabular-nums tracking-tight text-[#090E1A] min-[400px]:text-3xl sm:text-4xl">
                   {stat.value}
                 </div>
 
-                <div className="text-xs text-[#AAB3C2]">
+                <div className="text-xs text-[#64748B]">
                   {stat.detail}
                 </div>
               </div>

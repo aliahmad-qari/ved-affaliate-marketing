@@ -14,28 +14,28 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
 }) => {
   const config = {
     LIVE: {
-      color: 'text-emerald-400',
-      dotColor: 'bg-emerald-400',
+      color: 'text-emerald-700',
+      dotColor: 'bg-emerald-600',
       label: 'LIVE CAMPAIGN',
     },
     PAUSED: {
-      color: 'text-amber-400',
-      dotColor: 'bg-amber-400',
+      color: 'text-amber-700',
+      dotColor: 'bg-amber-600',
       label: 'TEMPORARILY PAUSED',
     },
     DRAFT: {
-      color: 'text-slate-400',
-      dotColor: 'bg-slate-400',
+      color: 'text-slate-600',
+      dotColor: 'bg-slate-500',
       label: 'DRAFT',
     },
     ENDED: {
-      color: 'text-rose-400',
-      dotColor: 'bg-rose-400',
+      color: 'text-rose-700',
+      dotColor: 'bg-rose-600',
       label: 'CONCLUDED',
     },
   }[status] || {
-    color: 'text-slate-400',
-    dotColor: 'bg-slate-400',
+    color: 'text-slate-600',
+    dotColor: 'bg-slate-500',
     label: status,
   };
 

@@ -29,6 +29,9 @@ import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { SiteSettingsProvider } from './context/SiteSettingsContext.tsx';
 import { campaignCaptureUrl, campaignSlugFromPath } from './lib/campaignTracking.ts';
 import { VedAiAssistant } from './components/aiAssistant/VedAiAssistant.tsx';
+import { AccessibilityWidget } from './components/accessibility/AccessibilityWidget.tsx';
+import { ScrollProgressButton } from './components/ui/ScrollProgressButton.tsx';
+import { WhatsAppCommunityButton } from './components/ui/WhatsAppCommunityButton.tsx';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const AI_ASSISTANT_ENABLED = import.meta.env.VITE_VED_AI_ASSISTANT_ENABLED === 'true';
@@ -43,6 +46,7 @@ function MainApp() {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [continueUrl, setContinueUrl] = useState<string | undefined>(undefined);
   const [isTrackingLanding, setIsTrackingLanding] = useState(false);
+  const [aiOpenRequest, setAiOpenRequest] = useState(0);
   const [captureUrl] = useState(() => campaignCaptureUrl(window.location.pathname, window.location.search, API_BASE));
 
   useEffect(() => {
@@ -190,14 +194,17 @@ function MainApp() {
     </div>
   </main>;
 
+  const aiRestrictedRoute = ['login', 'register', 'forgot-password', 'reset-password'].includes(currentRoute);
+  const aiAvailable = AI_ASSISTANT_ENABLED && !authLoading && !isAdminRoute && !aiRestrictedRoute;
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#070B14] text-[#F8FAFC]">
+    <div className={`min-h-screen flex flex-col ${isAdminRoute ? 'ved-admin-app bg-[#070B14] text-[#F8FAFC]' : 'ved-public-app'}`}>
       {/* Top Navigation */}
       {!isAdminRoute && <Navbar currentTab={currentRoute} onNavigate={navigateTo} />}
       {!isAdminRoute && <PartnerActivityStrip />}
 
       {/* Main Page Content */}
-      <main className="flex-1 pb-24 md:pb-0">
+      <main className="ved-public-content flex-1 pb-24 md:pb-0">
         {currentRoute === 'home' && (
           <HomePage
             campaigns={campaigns}
@@ -317,18 +324,22 @@ function MainApp() {
         defaultMessage="Hello VED Affiliate Team, I would like more information about your partner marketing opportunities."
         variant="floating"
       />}
+      {!isAdminRoute && <WhatsAppCommunityButton />}
+      {!isAdminRoute && <ScrollProgressButton routeKey={currentRoute} />}
 
       {/* Mobile Bottom Navigation (for Android / mobile users) */}
       {!isAdminRoute && <MobileBottomNav currentTab={currentRoute} onNavigate={navigateTo} />}
 
-      {AI_ASSISTANT_ENABLED && !authLoading && !isAdminRoute
-        && !['login', 'register', 'forgot-password', 'reset-password'].includes(currentRoute)
+      {aiAvailable
         && <VedAiAssistant
           authenticatedPartner={isAuthenticated}
           partnerKey={isAuthenticated ? String(partner?.partnerId || '') : 'public'}
+          openRequest={aiOpenRequest}
           onNavigate={navigateTo}
           onSessionExpired={() => { void logout(); navigateTo('login'); }}
         />}
+
+      {!isAdminRoute && <AccessibilityWidget canStartChat={aiAvailable} onStartChat={() => setAiOpenRequest(value => value + 1)} />}
 
       {/* Global Footer */}
       {!isAdminRoute && <Footer onNavigate={navigateTo} />}

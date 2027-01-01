@@ -16,7 +16,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseStyles =
-    'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap select-none disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/50 active:scale-[0.98]';
+    'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap select-none disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/50 active:scale-[0.98]';
 
   const sizeStyles = {
     sm: 'text-xs px-3.5 py-2 min-h-[36px] gap-1.5',
@@ -26,13 +26,13 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variantStyles = {
     primary:
-      'bg-[#D4AF37] hover:bg-[#E5C35A] text-[#070B14] font-semibold shadow-sm hover:shadow-[0_0_15px_rgba(212,175,55,0.25)]',
+      'ved-primary-button bg-[#DC2626] hover:bg-[#991B1B] text-white font-semibold shadow-sm hover:shadow-[0_8px_24px_-8px_rgba(153,27,27,0.55)]',
     secondary:
-      'bg-[#0D1424] hover:bg-[#111A2D] text-[#F8FAFC] border border-[#1C273C] hover:border-[#D4AF37]/40 shadow-sm',
+      'bg-[#1E293B] hover:bg-[#0F172A] text-white border border-[#CBD5E1]/30 hover:border-[#F59E0B]/60 shadow-sm',
     outline:
-      'bg-transparent hover:bg-[#111A2D]/60 text-[#F8FAFC] border border-[#1C273C] hover:border-[#AAB3C2]/40',
+      'bg-transparent hover:bg-[#F1F5F9] text-[#0B0F17] border border-[#CBD5E1] hover:border-[#D97706]',
     ghost:
-      'bg-transparent hover:bg-[#111A2D] text-[#AAB3C2] hover:text-[#F8FAFC]',
+      'bg-transparent hover:bg-[#F1F5F9] text-[#64748B] hover:text-[#0B0F17]',
   };
 
   const widthStyle = fullWidth ? 'w-full' : '';

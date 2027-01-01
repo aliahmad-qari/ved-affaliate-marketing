@@ -54,20 +54,22 @@ export const HomePage: React.FC<HomePageProps> = ({
       <WhyChooseSection />
 
       {/* Conversion Banner Section with Gold Accent Border */}
-      <section className="py-10 sm:py-14 bg-[#030b14] border-b border-[#173247] relative overflow-hidden">
+      <section className="py-10 sm:py-14 bg-[#F1F5F9] border-b border-[#E1E7EF] relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative isolate overflow-hidden bg-[#061421] border border-[#246078] rounded-2xl p-6 sm:p-10 shadow-2xl lg:pl-[34%]">
-            <img src={tradingBackground} alt="" aria-hidden="true" loading="lazy" width={1536} height={1024} className="absolute inset-0 -z-20 h-full w-full object-cover object-right opacity-40 lg:w-1/3 lg:opacity-80" />
-            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#03111f]/70 via-[#03111f]/95 to-[#03111f]" />
-            <p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#f2ce63]">Become a partner today</p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mb-2">
+          <div className="ved-home-cta overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-sm lg:grid lg:grid-cols-[minmax(220px,30%)_1fr] lg:gap-10">
+            <div className="ved-home-cta-media h-52 overflow-hidden sm:h-60 lg:h-auto lg:min-h-full">
+              <img src={tradingBackground} alt="" aria-hidden="true" loading="lazy" width={1536} height={1024} className="h-full w-full object-cover object-right" />
+            </div>
+            <div className="max-w-2xl px-5 py-6 sm:px-8 sm:py-8 lg:px-0 lg:py-10 lg:pr-10">
+              <p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#991B1B]">Become a partner today</p>
+              <h2 className="mb-2 text-2xl font-bold text-[#090E1A] sm:text-3xl">
               Ready to Start Earning?
-            </h2>
-            <p className="text-xs sm:text-sm text-[#AAB3C2] max-w-lg mx-auto mb-6">
+              </h2>
+              <p className="mb-6 max-w-lg text-xs leading-6 text-[#334155] sm:text-sm">
               Join VED AFFILIATE PVT. LIMITED. Promote active financial campaigns and withdraw commissions directly to your bank account or UPI.
-            </p>
+              </p>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3">
+              <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
               <Button
                 variant="primary"
                 size="md"
@@ -87,6 +89,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <MessageSquare className="w-4 h-4 mr-1.5" />
                 <span>Contact Support</span>
               </Button>
+              </div>
             </div>
           </div>
         </div>

@@ -109,6 +109,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
                 variant="ghost"
                 size="sm"
                 onClick={() => handleLinkClick('login')}
+                className="ved-nav-login"
               >
                 Partner Login
               </Button>
